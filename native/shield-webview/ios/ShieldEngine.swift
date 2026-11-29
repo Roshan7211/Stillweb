@@ -248,11 +248,11 @@ final class ShieldEngine {
 
   private var inBackground = false
 
-  /// Posted on the main queue when background play is switched on or off (or Plus starts/ends).
+  /// Posted on the main queue when background play changes.
   static let backgroundPlayChanged = Notification.Name("StillwebBackgroundPlayChanged")
 
   /// On screen: the playback category, like Safari (pages' sound plays with the silent switch on,
-  /// other apps' audio pauses for it). With background play (a Plus feature) it stays so in the
+  /// other apps' audio pauses for it). With background play (always on) it stays so in the
   /// background, which lets web audio continue there (UIBackgroundModes audio). Without it, each
   /// tab pauses its media as the app leaves the screen (ShieldWebView's app state observers) and
   /// the category becomes ambient, which can't play in the background: the lock screen's play

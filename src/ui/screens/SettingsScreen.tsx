@@ -294,17 +294,6 @@ export default function SettingsScreen({ theme, onBack, onOpenAbout, onOpenPlus,
 
         </Group>
 
-        <SectionTitle theme={theme}>Media</SectionTitle>
-        <Group theme={theme}>
-          <SwitchRow
-            title={plus.unlocked ? 'Play in background' : 'Play in background · Plus'}
-            subtitle="Keep music and videos playing when you leave the app or lock the screen"
-            value={shields.backgroundPlay && plus.unlocked}
-            onValueChange={(v) => (plus.unlocked ? update({ shields: { backgroundPlay: v } }) : onOpenPlus())}
-            theme={theme}
-          />
-        </Group>
-
         <SectionTitle theme={theme}>Look</SectionTitle>
         <Group theme={theme}>
           <Text style={[styles.subhead, { color: theme.muted }]}>Appearance</Text>

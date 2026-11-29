@@ -20,6 +20,18 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
 
+/** Whether the app keeps the status and navigation bars hidden (a swipe from the edge shows them briefly). */
+object SystemBars {
+  @Volatile var hidden = false
+
+  fun apply(window: android.view.Window) {
+    val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+    controller.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    if (hidden) controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+    else controller.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+  }
+}
+
 class ShieldEngineModule : Module() {
   private val context: Context
     get() = requireNotNull(appContext.reactContext) { "React context unavailable" }.applicationContext
@@ -47,6 +59,9 @@ class ShieldEngineModule : Module() {
 
     OnActivityEntersForeground {
       MediaPlaybackController.onAppForeground()
+      // The system shows its bars again after the app was away.
+      // This hook can run on the JavaScript thread; the window may only be touched on the main one.
+      appContext.currentActivity?.let { activity -> activity.runOnUiThread { SystemBars.apply(activity.window) } }
     }
 
     AsyncFunction("getStatus") { ShieldEngine.status() }
@@ -193,6 +208,13 @@ class ShieldEngineModule : Module() {
           androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = darkButtons
         }
       }
+      Unit
+    }.runOnQueue(Queues.MAIN)
+
+    /** Full screen: hides the status and navigation bars; a swipe from the edge shows them for a moment. */
+    AsyncFunction("setSystemBarsHidden") { hidden: Boolean ->
+      SystemBars.hidden = hidden
+      appContext.currentActivity?.window?.let { SystemBars.apply(it) }
       Unit
     }.runOnQueue(Queues.MAIN)
 

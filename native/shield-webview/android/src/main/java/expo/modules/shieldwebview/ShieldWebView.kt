@@ -837,7 +837,8 @@ class ShieldWebView(context: Context, appContext: AppContext) : ExpoView(context
     fullscreenCallback?.onCustomViewHidden()
     fullscreenCallback = null
     activity()?.window?.let { window ->
-      WindowInsetsControllerCompat(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
+      // Back to how the app keeps its bars (hidden in full screen).
+      SystemBars.apply(window)
     }
   }
 

@@ -742,6 +742,10 @@ export default function BrowserScreen() {
   useEffect(() => {
     if (Platform.OS === 'android') ShieldEngine.setNavigationBar?.(!bottomEdgeDark)?.catch(() => {});
   }, [bottomEdgeDark]);
+  // Android: full screen, with no status or navigation bar until a swipe from the edge.
+  useEffect(() => {
+    if (Platform.OS === 'android') ShieldEngine.setSystemBarsHidden?.(true)?.catch(() => {});
+  }, []);
   // A locked private tab doesn't reveal where it is.
   const visibleUrl = incognito && privateLocked ? '' : (activeTab?.url ?? '');
   const muted = incognito ? '#B3A8CC' : theme.muted;
@@ -797,6 +801,13 @@ export default function BrowserScreen() {
 
   // Find, element picker, the shrunk bar, the address bar and the toolbar: under the page
   // (Android, top layout) or floating over it (iOS edge to edge).
+  // While a screen covers the browser, screen readers must not reach the page and bars under it.
+  // The views stay real (not merged away by the renderer) so the flag can be set and cleared on them.
+  const behind =
+    overlay !== 'none'
+      ? ({ collapsable: false, importantForAccessibility: 'no-hide-descendants', accessibilityElementsHidden: true } as const)
+      : ({ collapsable: false } as const);
+
   const bottomStack = (
     <>
       {findOpen ? (
@@ -865,13 +876,14 @@ export default function BrowserScreen() {
       ) : null}
 
       {bottomBar && !findOpen && !picking && collapsed ? (
-        <View style={[styles.compactBottom, { paddingBottom: glass ? 2 : insets.bottom, backgroundColor: bottomBg }]}>{compactBar}</View>
+        <View {...behind} style={[styles.compactBottom, { paddingBottom: glass ? 2 : insets.bottom, backgroundColor: bottomBg }]}>{compactBar}</View>
       ) : null}
       {/* Top bar layout, shrunk: the page reaches the bottom edge, clear of the home indicator. */}
       {!bottomBar && collapsed ? <View style={{ height: insets.bottom, backgroundColor: bottomColour ?? chrome }} /> : null}
 
       {bottomBar && !findOpen && !picking && !collapsed ? (
         <View
+          {...behind}
           style={[
             styles.bottomBar,
             { top: edgeToEdge ? 0 : -barShift, backgroundColor: bottomBg, borderColor: glass || bottomColour ? 'transparent' : barLine },
@@ -914,6 +926,7 @@ export default function BrowserScreen() {
 
       {showToolbar && !collapsed && !picking ? (
         <View
+          {...behind}
           onLayout={(e) => setToolbarHeight(e.nativeEvent.layout.height)}
           // Safari hides the toolbar while the address is edited; on iOS it stays laid out so
           // the page keeps its size.
@@ -972,7 +985,7 @@ export default function BrowserScreen() {
           ? { backgroundColor: chrome }
           : { backgroundColor: chrome, paddingBottom: keyboardLift, paddingLeft: insets.left, paddingRight: insets.right },
       ]}>
-      <StatusBar style={statusStyle} />
+      <StatusBar style={statusStyle} hidden={Platform.OS === 'android'} />
       {edgeToEdge ? (
         // The page scrolls under the status bar, seen through clear glass (like Safari's
         // scroll edge), tinted after the page so the time and battery stay readable.
@@ -985,12 +998,13 @@ export default function BrowserScreen() {
           />
         </View>
       ) : (
-        <View style={{ paddingTop: insets.top, backgroundColor: topBg, zIndex: 10 }}>
+        <View {...behind} style={{ paddingTop: insets.top, backgroundColor: topBg, zIndex: 10 }}>
           {bottomBar ? null : collapsed ? compactBar : addressBar}
         </View>
       )}
 
       <View
+        {...behind}
         style={
           edgeToEdge
             ? [styles.edgeContent, { left: insets.left, right: insets.right, bottom: underBars ? 0 : barsHeight }]
@@ -1088,6 +1102,7 @@ export default function BrowserScreen() {
         glass ? (
           // A floating bar of Liquid Glass with the page around it, like Safari's.
           <View
+            {...behind}
             style={[
               styles.bottomOverlay,
               styles.floatingBar,
@@ -1107,6 +1122,7 @@ export default function BrowserScreen() {
           </View>
         ) : (
           <View
+            {...behind}
             style={[styles.bottomOverlay, { bottom: keyboardLift + barShift }]}
             onLayout={(e) => setBarsHeight(Math.round(e.nativeEvent.layout.height))}>
             {/* Frosted: the page shows through, tinted lightly with the app's colour. */}

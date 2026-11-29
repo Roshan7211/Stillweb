@@ -34,7 +34,7 @@ Measured on an OPPO CPH2119 (Android 12) with [adblock.turtlecute.org](https://a
 
 ## Background play (core feature)
 
-Music, video and radio keep playing when the app is in the background or the screen is off, including moving on to the next track or video. Settings › Media › Play in background (on by default). Any change to the web view, settings or lifecycle must be re-tested against this.
+Music, video and radio keep playing when the app is in the background or the screen is off, including moving on to the next track or video. Always on and free (no setting, not part of Plus). Any change to the web view, settings or lifecycle must be re-tested against this.
 
 **Android, how it works**
 - Pages are told they stay visible (`web/shieldjs/background-play.js`), and the tab that owns playback keeps its WebView "visible" to Chromium, which otherwise pauses hidden media.

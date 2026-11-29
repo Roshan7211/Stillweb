@@ -57,6 +57,8 @@ declare class ShieldEngineModule extends NativeModule<ShieldEngineEvents> {
    * (`darkButtons`) or light after what is drawn under them.
    */
   setNavigationBar?(darkButtons: boolean): Promise<void>;
+  /** Android: full screen. Hides the status and navigation bars; a swipe from the edge shows them briefly. */
+  setSystemBarsHidden?(hidden: boolean): Promise<void>;
   /** Opens a link in another app (mailto:, tel:, intent:, ...). */
   openExternal(url: string): Promise<boolean>;
   /** Listen Mode: pauses all media in every tab after `seconds` (null cancels); fires onSleepTimerFired. */

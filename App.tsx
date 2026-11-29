@@ -95,11 +95,11 @@ function Root() {
   const synced = loaded && plus.known;
   const calmMode = settings.shields.calmMode && plus.unlocked;
   const vault = settings.vault && plus.unlocked;
-  const backgroundPlay = settings.shields.backgroundPlay && plus.unlocked;
+  // Playing in the background is free and always on.
   useEffect(() => {
     if (!synced) return;
-    ShieldEngine.setOptions({ calmMode, vault, backgroundPlay });
-  }, [synced, calmMode, vault, backgroundPlay]);
+    ShieldEngine.setOptions({ calmMode, vault, backgroundPlay: true });
+  }, [synced, calmMode, vault]);
   // Desktop website is free; interactive content off and hidden items are Plus. Sent right
   // away: the native side doesn't keep these between launches, and the first page needs them.
   const { siteFixes } = settings;

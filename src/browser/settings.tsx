@@ -16,7 +16,7 @@ export type ShieldSettings = {
   blockThirdPartyCookies: boolean;
   /** Includes the EasyList Cookie List (Android rebuilds the engine without it when off). */
   hideCookieBanners: boolean;
-  /** Keep audio and video playing when the app is in the background or the screen is off. */
+  /** No longer a setting: playing in the background is always on (an old saved value is ignored). */
   backgroundPlay: boolean;
   /** Stillweb Plus: reject cookie pop-ups and hide annoyances (only applied while Plus is active). */
   calmMode: boolean;
@@ -118,7 +118,7 @@ type SettingsContextValue = {
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
 function pushToNative(next: Settings, prev: Settings | null) {
-  // Calm Mode and background play depend on Plus too; App sends them.
+  // Calm Mode depends on Plus too, and background play is always on; App sends both.
   const { hideCookieBanners, calmMode: _calmMode, backgroundPlay: _backgroundPlay, ...options } = next.shields;
   ShieldEngine.setOptions(options);
   ShieldEngine.setDisabledSites(next.disabledSites);
