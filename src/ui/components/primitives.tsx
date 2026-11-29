@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
-import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Dimensions, Easing, Modal, Pressable, StyleSheet, Switch, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated, BackHandler, Dimensions, Easing, InteractionManager, Modal, Platform, Pressable, StyleSheet, Switch, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Theme } from '../theme';
@@ -62,12 +62,25 @@ AccessibilityInfo.addEventListener('reduceMotionChanged', (value) => {
 /** A screen that comes in with a short fade, settling into place (the tab switcher, Settings…). */
 export function Appear({ style, children }: { style?: StyleProp<ViewStyle>; children: ReactNode }) {
   const [progress] = useState(() => new Animated.Value(reduceMotion ? 1 : 0));
-  useEffect(() => {
-    if (reduceMotion) return;
+  const started = useRef(reduceMotion);
+  // The fade starts once the screen's content has been built and laid out (onLayout), not while
+  // it is still being built: building takes the main thread, and an animation running during it
+  // stutters. The screen is invisible until then. A short timer covers a layout that never comes.
+  const start = useCallback(() => {
+    if (started.current) return;
+    started.current = true;
     Animated.timing(progress, { toValue: 1, duration: 180, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [progress]);
+  useEffect(() => {
+    const timer = setTimeout(start, 400);
+    return () => clearTimeout(timer);
+  }, [start]);
   const scale = progress.interpolate({ inputRange: [0, 1], outputRange: [1.04, 1] });
-  return <Animated.View style={[style, { opacity: progress, transform: [{ scale }] }]}>{children}</Animated.View>;
+  return (
+    <Animated.View onLayout={start} style={[style, { opacity: progress, transform: [{ scale }] }]}>
+      {children}
+    </Animated.View>
+  );
 }
 
 export function Sheet({
@@ -102,8 +115,8 @@ export function Sheet({
     });
   }, [visible, mounted, progress]);
   const slide = reduceMotion ? 0 : height;
-  return (
-    <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+  const body = (
+    <>
       <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: progress }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
       </Animated.View>
@@ -121,6 +134,38 @@ export function Sheet({
           {children}
         </Animated.View>
       </View>
+    </>
+  );
+
+  // Android: drawn in the app's own window, not a new one, and built once then kept. Making a
+  // window and every row of the sheet each time it opens (and taking them apart when it closes)
+  // is what made opening menus stutter. The first build happens shortly after launch, unseen.
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !visible) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onClose();
+      return true;
+    });
+    return () => sub.remove();
+  }, [visible, onClose]);
+  const [built, setBuilt] = useState(false);
+  if (Platform.OS === 'android' && mounted && !built) setBuilt(true);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const handle = InteractionManager.runAfterInteractions(() => setTimeout(() => setBuilt(true), 1500));
+    return () => handle.cancel();
+  }, []);
+  if (Platform.OS === 'android') {
+    if (!built) return null;
+    return (
+      <View style={[StyleSheet.absoluteFill, styles.inWindow, !mounted && styles.hiddenLayer]} pointerEvents={mounted ? 'box-none' : 'none'}>
+        {body}
+      </View>
+    );
+  }
+  return (
+    <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+      {body}
     </Modal>
   );
 }
@@ -267,6 +312,8 @@ const styles = StyleSheet.create({
   },
   badgeText: { fontSize: 11, fontWeight: '700' },
   backdrop: { backgroundColor: 'rgba(0,0,0,0.35)' },
+  inWindow: { zIndex: 1000, elevation: 1000 },
+  hiddenLayer: { display: 'none' },
   sheetHolder: { flex: 1, justifyContent: 'flex-end' },
   // Centred at a phone-like width on big screens (iPad), like the system's own sheets.
   sheet: { borderTopLeftRadius: 18, borderTopRightRadius: 18, paddingTop: 8, maxHeight: '85%', width: '100%', maxWidth: 640, alignSelf: 'center' },
