@@ -28,7 +28,11 @@ workflows:
 
     environment:
       node: 22
-      xcode: latest
+      # Pinned to Xcode 26: apps built with Xcode 27 (the iOS 27 SDK) must use the UIKit scene
+      # life cycle or they crash at launch on iOS 27 (build 20 did, 2026-12-05). Expo SDK 57
+      # doesn't use it by default (opt-in: expo-build-properties ios.enableSceneSupport; SDK 58
+      # uses it). Move to Xcode 27 only together with that change, tested on a device.
+      xcode: 26.6
       cocoapods: default
       groups:
         - ios_signing
