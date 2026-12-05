@@ -162,7 +162,6 @@ final class ShieldEngine {
   var httpsUpgrade = true
   var blockPopups = true
   var cosmeticFiltering = true
-  var backgroundPlay = true
   /// Stillweb Plus: annoyance lists and automatic cookie pop-up rejection.
   var calmMode = false
   /// Stillweb Plus: private tabs' downloads go to the vault (not visible in the Files app).
@@ -227,39 +226,19 @@ final class ShieldEngine {
     httpsUpgrade = prefs["httpsUpgrade"] as? Bool ?? true
     blockPopups = prefs["blockPopups"] as? Bool ?? true
     cosmeticFiltering = prefs["cosmeticFiltering"] as? Bool ?? true
-    backgroundPlay = prefs["backgroundPlay"] as? Bool ?? true
     calmMode = prefs["calmMode"] as? Bool ?? false
     vault = prefs["vault"] as? Bool ?? false
     configureAudioSession()
-    // Without background play the app's audio may only play while it's on screen (see below).
-    let center = NotificationCenter.default
-    center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
-      self?.inBackground = true
-      self?.configureAudioSession()
-    }
-    center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
-      self?.inBackground = false
-      self?.configureAudioSession()
-    }
     disabledSites = Set(defaults.stringArray(forKey: "shield.disabledSites") ?? [])
     totalBlocked = defaults.integer(forKey: "shield.totalBlocked")
     loadBest(completion: nil)
   }
 
-  private var inBackground = false
-
-  /// Posted on the main queue when background play changes.
-  static let backgroundPlayChanged = Notification.Name("StillwebBackgroundPlayChanged")
-
-  /// On screen: the playback category, like Safari (pages' sound plays with the silent switch on,
-  /// other apps' audio pauses for it). With background play (always on) it stays so in the
-  /// background, which lets web audio continue there (UIBackgroundModes audio). Without it, each
-  /// tab pauses its media as the app leaves the screen (ShieldWebView's app state observers) and
-  /// the category becomes ambient, which can't play in the background: the lock screen's play
-  /// button can't start it again there.
+  /// The playback category, like Safari: pages' sound plays with the silent switch on and other
+  /// apps' audio pauses for it. It stays so in the background, which lets web audio continue
+  /// there (UIBackgroundModes audio). Media is never paused just because the app left the screen.
   private func configureAudioSession() {
-    let session = AVAudioSession.sharedInstance()
-    try? session.setCategory(backgroundPlay || !inBackground ? .playback : .ambient, mode: .default)
+    try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
   }
 
   // MARK: - Private browsing
@@ -481,25 +460,19 @@ final class ShieldEngine {
   }
 
   func setOptions(_ options: [String: Any]) {
-    let before = [enabled, httpsUpgrade, blockPopups, cosmeticFiltering, backgroundPlay, calmMode, vault]
+    let before = [enabled, httpsUpgrade, blockPopups, cosmeticFiltering, calmMode, vault]
     if let v = options["enabled"] as? Bool { enabled = v }
     if let v = options["httpsUpgrade"] as? Bool { httpsUpgrade = v }
     if let v = options["blockPopups"] as? Bool { blockPopups = v }
     if let v = options["cosmeticFiltering"] as? Bool { cosmeticFiltering = v }
-    if let v = options["backgroundPlay"] as? Bool, v != backgroundPlay {
-      backgroundPlay = v
-      configureAudioSession()
-      // Open pages get it now (their scripts only change on the next page load).
-      NotificationCenter.default.post(name: Self.backgroundPlayChanged, object: nil)
-    }
     if let v = options["calmMode"] as? Bool { calmMode = v }
     if let v = options["vault"] as? Bool { vault = v }
     // Unchanged (most settings changes): tabs keep their rules and scripts.
-    guard [enabled, httpsUpgrade, blockPopups, cosmeticFiltering, backgroundPlay, calmMode, vault] != before else { return }
+    guard [enabled, httpsUpgrade, blockPopups, cosmeticFiltering, calmMode, vault] != before else { return }
     defaults.set(
       [
         "enabled": enabled, "httpsUpgrade": httpsUpgrade, "blockPopups": blockPopups,
-        "cosmeticFiltering": cosmeticFiltering, "backgroundPlay": backgroundPlay, "calmMode": calmMode, "vault": vault,
+        "cosmeticFiltering": cosmeticFiltering, "calmMode": calmMode, "vault": vault,
       ],
       forKey: "shield.options"
     )

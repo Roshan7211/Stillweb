@@ -1329,10 +1329,8 @@ final class ShieldWebView: ExpoView, WKNavigationDelegate, WKUIDelegate, WKScrip
     // Players start video right after the tap that opened them (a page load or app route
     // later); requiring a gesture for *every* play() leaves them black with a spinner.
     config.mediaTypesRequiringUserActionForPlayback = []
-    // Picture in picture keeps a video playing outside the app, which is background play (a
-    // Stillweb Plus feature): without it, media pauses as the app leaves the screen, so the
-    // button isn't offered at all rather than starting a window that stops at once.
-    config.allowsPictureInPictureMediaPlayback = ShieldEngine.shared.backgroundPlay
+    // Picture in picture keeps a video playing outside the app, like background play (free).
+    config.allowsPictureInPictureMediaPlayback = true
     config.preferences.javaScriptCanOpenWindowsAutomatically = false
     // Like Safari: element fullscreen on iPad only. On iPhone, players fall back to the
     // native video fullscreen, which rotates, supports picture in picture and keeps playing.
@@ -1437,32 +1435,16 @@ final class ShieldWebView: ExpoView, WKNavigationDelegate, WKUIDelegate, WKScrip
       (UIApplication.willEnterForegroundNotification, "foreground"),
       (UIApplication.didBecomeActiveNotification, "active"),
     ]
-    // Background play switched on while a page is open: the page gets the script now rather
-    // than on its next load, so what's playing keeps going when the app is left.
-    let backgroundPlayObserver = center.addObserver(forName: ShieldEngine.backgroundPlayChanged, object: nil, queue: .main) {
-      [weak self] _ in self?.applyBackgroundPlayNow()
-    }
-    appObservers = [backgroundPlayObserver] + states.map { name, state in
+    appObservers = states.map { name, state in
       center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
         self?.sendAppState(state)
-        // Without background play (a Plus feature) media stops when the app leaves the screen.
-        if state == "background" && !ShieldEngine.shared.backgroundPlay {
-          self?.webView?.pauseAllMediaPlayback(completionHandler: nil)
-        }
         if state == "foreground" || state == "active" { self?.reloadIfNeeded(returning: true) }
       }
     }
   }
 
-  private func applyBackgroundPlayNow() {
-    guard ShieldEngine.shared.backgroundPlay, let webView else { return }
-    // The script defines __shieldAppState: it's already there when the page loaded with it.
-    webView.evaluateJavaScript("if (!window.__shieldAppState) {\n" + Self.backgroundPlayScript.source + "\n}")
-  }
-
   /// `fresh`: the page committed while the app is in the background.
   private func sendAppState(_ state: String, fresh: Bool = false) {
-    guard ShieldEngine.shared.backgroundPlay else { return }
     webView?.evaluateJavaScript("window.__shieldAppState && window.__shieldAppState('\(state)', \(fresh))")
   }
 
@@ -1693,7 +1675,7 @@ final class ShieldWebView: ExpoView, WKNavigationDelegate, WKUIDelegate, WKScrip
     let engine = ShieldEngine.shared
     let hidden = engine.siteFix(forHost: host)?.hidden.joined(separator: "\u{1}") ?? ""
     return [
-      host ?? "", active ? "on" : "off", quiet ? "quiet" : "", engine.backgroundPlay ? "bg" : "",
+      host ?? "", active ? "on" : "off", quiet ? "quiet" : "",
       engine.calmMode ? "calm" : "", engine.version ?? "", hidden,
     ].joined(separator: "\u{0}")
   }
@@ -1711,7 +1693,7 @@ final class ShieldWebView: ExpoView, WKNavigationDelegate, WKUIDelegate, WKScrip
       controller.addUserScript(Self.quietTouchScript)
     }
     controller.addUserScript(Self.inlineVideoScript)
-    if engine.backgroundPlay { controller.addUserScript(Self.backgroundPlayScript) }
+    controller.addUserScript(Self.backgroundPlayScript)
     if active, let host, let source = engine.scriptletSource(forHost: host) {
       controller.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page))
     }
